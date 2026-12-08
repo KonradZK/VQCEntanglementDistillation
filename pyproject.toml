@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "distill"
+version = "0.1.0"
+description = "Destylacja splątania z obwodem wariacyjnym warunkowanym wiekiem par (projekt QML, UAM)"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.2", "numpy", "pandas", "matplotlib"]
+
+[project.optional-dependencies]
+check = ["pytest", "pennylane>=0.35"]
+hardware = ["qiskit>=1.0", "qiskit-aer"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

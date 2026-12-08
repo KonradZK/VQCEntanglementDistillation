@@ -1,0 +1,8 @@
+torch>=2.2
+numpy
+pandas
+matplotlib
+pytest
+pennylane>=0.35
+qiskit>=1.0
+qiskit-aer
