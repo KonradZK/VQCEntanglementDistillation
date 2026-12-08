@@ -5,13 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "distill"
 version = "0.1.0"
-description = "Destylacja splątania z obwodem wariacyjnym warunkowanym wiekiem par (projekt QML, UAM)"
+description = "Age-aware variational entanglement distillation: a hypernetwork-conditioned 2→1 circuit benchmarked against BBPSSW/DEJMPS by secret-key rate under quantum-memory noise (QML course project, AMU)"
 requires-python = ">=3.10"
 dependencies = ["torch>=2.2", "numpy", "pandas", "matplotlib"]
 
 [project.optional-dependencies]
 check = ["pytest", "pennylane>=0.35"]
-hardware = ["qiskit>=1.0", "qiskit-aer"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

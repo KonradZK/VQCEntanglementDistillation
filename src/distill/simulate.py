@@ -21,7 +21,7 @@ ACCEPT_EQUAL = ((0, 0), (1, 1))
 def local_cnot(rho: torch.Tensor, control: int, target: int, p_gate: float = 0.0) -> torch.Tensor:
     """CNOT w obrębie jednego węzła (+ opcjonalna depolaryzacja). Odmawia bramek między węzłami."""
     if {control, target} not in ({0, 2}, {1, 3}):
-        raise ValueError(f"CNOT({control}->{target}) łamie LOCC: kubity w różnych węzłach")
+        raise ValueError(f"CNOT({control}->{target}) breaks LOCC: qubits in different nodes")
     rho = apply_op(rho, CNOT, [control, target], N)
     return depolarize2(rho, p_gate, (control, target), N)
 
@@ -62,7 +62,7 @@ def run_two_to_one(
         rho = local_cnot(rho, 3, 1, p_gate)
         measured, kept = (0, 1), (2, 3)
     else:
-        raise ValueError("keep musi być 0 albo 1")
+        raise ValueError("keep must be 0 or 1")
     if layer2 is not None:
         rho = apply_layer(rho, layer2)
     for q in measured:

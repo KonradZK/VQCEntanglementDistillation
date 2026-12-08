@@ -51,7 +51,7 @@ def main():
             rows.append({"test": "bell_diagonal", "case": i, "max_abs_err": err})
     save(rows, "e0_sanity")
     status = "ZALICZONE" if max_err < 1e-9 else "NIEZALICZONE"
-    print(f"E0 {status}: maksymalny błąd {max_err:.2e}")
+    print(f"E0 {status}: maximum error {max_err:.2e}")
 
 
 if __name__ == "__main__":

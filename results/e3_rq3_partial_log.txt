@@ -1,0 +1,14 @@
+[Z-bias F0=0.80] próg M3c = 0.300 T2
+[Z-bias F0=0.80] seed 0: starty M5 [('dejmps', 0.0487), ('zcheck', 0.0388), ('random', 0.0388)]
+[Z-bias F0=0.80] seed 1: starty M5 [('dejmps', 0.0503), ('zcheck', 0.0388), ('random', 0.0445)]
+[Z-bias F0=0.80] seed 2: starty M5 [('dejmps', 0.048), ('zcheck', 0.0388), ('random', 0.0461)]
+[AD-dominated F0=0.85] próg M3c = 0.150 T2
+[AD-dominated F0=0.85] seed 0: starty M5 [('dejmps', 0.0377), ('zcheck', 0.0377), ('random', 0.031)]
+[AD-dominated F0=0.85] seed 1: starty M5 [('dejmps', 0.0401), ('zcheck', 0.0401), ('random', 0.031)]
+[AD-dominated F0=0.85] seed 2: starty M5 [('dejmps', 0.0383), ('zcheck', 0.0382), ('random', 0.031)]
+czas: 240 s
+zapisano results/e2_rq2_part23.csv (682 wierszy)
+p_gen=0.01  M0=0.0620  M3=0.0304  M3c=0.0499  M4=0.0304  M5=0.0489
+p_gen=0.02  M0=0.0620  M3=0.0529  M3c=0.0653  M4=0.0529  M5=0.0647
+p_gen=0.05  M0=0.0620  M3=0.0933  M3c=0.0964  M4=0.0933  M5=0.0963
+p_gen=0.1   M0=0.0620  M3=0.1219  M3c=0.1221  M4=0.1219  M5=0.1221

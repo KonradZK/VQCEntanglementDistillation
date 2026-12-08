@@ -74,7 +74,7 @@ def train(
         if step % 10 == 0 or step == steps - 1:
             history.append({"step": step, "loss": float(loss.detach())})
         if log_every and step % log_every == 0:
-            print(f"  krok {step:4d}  koszt {float(loss.detach()):+.5f}  ({time.time() - t0:.1f} s)")
+            print(f"  step {step:4d}  cost {float(loss.detach()):+.5f}  ({time.time() - t0:.1f} s)")
     return history
 
 

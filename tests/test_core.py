@@ -147,3 +147,11 @@ def test_cutoff_policy():
     assert 0 < c < 1.5
     o = DEJMPSWithCutoff(c)(*sc.pair_states(ages), ages, sc)
     assert torch.all(o.p[ages > c] == 1)
+
+
+def test_fast_depolarize_matches_kraus():
+    from distill.noise import depolarize2, depolarize2_kraus
+
+    rho = torch.cat([rand_rho(4, 5), rand_rho(4, 6)])
+    for qs in ((0, 2), (3, 1), (2, 0)):
+        assert torch.allclose(depolarize2(rho, 0.3, qs, 4), depolarize2_kraus(rho, 0.3, qs, 4), atol=1e-13)

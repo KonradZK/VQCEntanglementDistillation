@@ -22,8 +22,8 @@ torch.set_num_threads(max(1, torch.get_num_threads()))
 
 def parser(description: str) -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=description)
-    p.add_argument("--quick", action="store_true", help="mniejsze siatki i mniej kroków (test w kilka minut)")
-    p.add_argument("--seeds", type=int, default=None, help="liczba seedów (domyślnie 5, w --quick 2)")
+    p.add_argument("--quick", action="store_true", help="smaller grids and fewer steps (a test run in a few minutes)")
+    p.add_argument("--seeds", type=int, default=None, help="number of seeds (default 5, 2 with --quick)")
     return p
 
 
@@ -36,7 +36,7 @@ def n_seeds(args) -> int:
 def save(rows: list[dict], name: str) -> Path:
     path = RESULTS / f"{name}.csv"
     pd.DataFrame(rows).to_csv(path, index=False)
-    print(f"zapisano {path.relative_to(ROOT)} ({len(rows)} wierszy)")
+    print(f"saved {path.relative_to(ROOT)} ({len(rows)} rows)")
     return path
 
 
@@ -46,4 +46,4 @@ class Timer:
         return self
 
     def __exit__(self, *a):
-        print(f"czas: {time.time() - self.t:.0f} s")
+        print(f"time: {time.time() - self.t:.0f} s")

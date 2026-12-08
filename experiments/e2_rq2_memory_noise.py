@@ -32,7 +32,7 @@ def run(sc: Scenario, label: str, args, rows: list):
         add(p.name, evaluate_pointwise(p, sc, grid), -1)
     cut = tune_cutoff(sc, torch.linspace(0, AGE_MAX, 301))
     add("M3c_DEJMPS_cutoff", evaluate_pointwise(DEJMPSWithCutoff(cut), sc, grid), -1)
-    print(f"[{label}] próg M3c = {cut:.3f} T2")
+    print(f"[{label}] M3c cutoff = {cut:.3f} T2")
 
     for seed in range(n_seeds(args)):
         m4, _ = train_multistart(lambda i, s: StaticVQC(init=i, seed=s), sc, sampler,
@@ -41,11 +41,13 @@ def run(sc: Scenario, label: str, args, rows: list):
         m5, log = train_multistart(lambda i, s: HyperVQC(age_scale=AGE_MAX, init=i, seed=s), sc, sampler,
                                    seed=seed, steps=steps_hyper, lr=0.02)
         add("M5_VQC_hypernet", evaluate_pointwise(m5, sc, grid), seed)
-        print(f"[{label}] seed {seed}: starty M5 {[(l['init'], round(l['K_val'], 4)) for l in log]}")
+        print(f"[{label}] seed {seed}: M5 starts {[(l['init'], round(l['K_val'], 4)) for l in log]}")
 
 
 def main():
-    args = parser(__doc__).parse_args()
+    ap = parser(__doc__)
+    ap.add_argument("--only", type=str, default=None, help="setting indices, e.g. 0,1 (saved to a separate file)")
+    args = ap.parse_args()
     rows = []
     settings = [
         ("Werner F0=0.85", Scenario(F0=0.85, T1_over_T2=10)),
@@ -55,10 +57,15 @@ def main():
     ]
     if args.quick:
         settings = settings[:2]
+    suffix = ""
+    if args.only:
+        idx = [int(i) for i in args.only.split(",")]
+        settings = [settings[i] for i in idx]
+        suffix = "_part" + "".join(map(str, idx))
     with Timer():
         for label, sc in settings:
             run(sc, label, args, rows)
-    save(rows, "e2_rq2")
+    save(rows, "e2_rq2" + suffix)
 
 
 if __name__ == "__main__":

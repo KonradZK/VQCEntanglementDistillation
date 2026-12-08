@@ -1,92 +1,99 @@
-# Destylacja splątania z obwodem wariacyjnym warunkowanym wiekiem par
+# Age-aware variational entanglement distillation
 
-Projekt na przedmiot Quantum Machine Learning (UAM). Sprawdzamy, czy wariacyjny obwód
-destylacji 2 → 1, który zna wiek obu par Bella, daje więcej tajnego klucza niż BBPSSW,
-DEJMPS i obwód wyuczony bez tej informacji, gdy pary psują się w pamięci kwantowej.
+A course project for Quantum Machine Learning (Adam Mickiewicz University). We test whether
+a variational 2 → 1 distillation circuit that knows the age of both Bell pairs yields more
+secret key than BBPSSW, DEJMPS and a circuit trained without that information, when the
+pairs decay in quantum memory. Everything is exact classical simulation.
 
-Plan projektu (pytania badawcze, model, metody, harmonogram, prezentacja) jest w osobnym
-dokumencie; ten plik opisuje kod i to, jak odtworzyć wyniki.
-
-## Szybki start
+## Quick start
 
 ```bash
-pip install -r requirements.txt        # torch, pennylane, qiskit, ...
-python -m pytest                       # 18 testów, ok. 5 s
+pip install -r requirements.txt        # torch, numpy, pandas, matplotlib, pytest, pennylane
+python -m pytest                       # 19 tests, about 5 s
 cd experiments
-python e0_sanity.py                    # bramka G1: symulator vs wzory analityczne
-python e1_rq1_reproduce_dejmps.py --quick   # każdy skrypt ma tryb --quick (kilka minut)
+python e0_sanity.py                    # simulator vs analytic formulas
+python e1_rq1_reproduce_dejmps.py --quick   # every script has a --quick mode (a few minutes)
+python summarize.py                    # results/*.csv -> results/summary.md
 python plots.py                        # results/*.csv -> figures/*.png
+python deck_charts.py                  # presentation-style charts -> figures/deck_*.png
 ```
 
-Pełne przebiegi (5 seedów) zajmują łącznie ok. 40 minut na 2 rdzeniach CPU. Wszystkie
-skrypty przyjmują `--seeds N`.
+Full runs take about 40 minutes in total on 2 CPU cores. All scripts accept
+`--seeds N` (shipped results: E1 and E4 with 5 seeds, E2 with 3).
+E2 can be split into parts: `--only 0,1` and `--only 2,3` (then concatenate the CSV files).
 
-## Struktura
+## Layout
 
 ```text
 src/distill/
-├── linalg.py            batchowane macierze gęstości, bramki, ślad częściowy, Rot jak w PennyLane
-├── noise.py             stany Bella, stan po generacji (Werner / z_bias), pamięć T1/T2, szum bramek
-├── scenario.py          parametry łącza, wiek pary ~ Geom(p_gen) * tau, dokładny rozkład wieku
-├── simulate.py          jedna runda 2 -> 1: rotacje, lokalne CNOT, pomiar, postselekcja (strażnik LOCC)
-├── metrics.py           F, F_best, Q_X, Q_Z, r = 1 - h(Q_X) - h(Q_Z), K = p * max(r,0) / pary
-├── train.py             trening (Adam, wyżarzanie beta), multistart, ewaluacja dokładna
+├── linalg.py            batched density matrices, gates, partial trace, Rot as in PennyLane
+├── noise.py             Bell states, post-generation state (Werner / z_bias), T1/T2 memory, gate noise
+├── scenario.py          link parameters, pair age ~ Geom(p_gen) * tau, exact age distribution
+├── simulate.py          one 2 -> 1 round: rotations, local CNOTs, measurement, postselection (LOCC guard)
+├── metrics.py           F, F_best, Q_X, Q_Z, r = 1 - h(Q_X) - h(Q_Z), K = p * max(r,0) / pairs
+├── train.py             training (Adam, beta annealing), multistart, exact evaluation
 └── protocols/
-    ├── baselines.py     M0 brak destylacji, M1 BBPSSW, M2/M3 DEJMPS, M3c DEJMPS z progiem wieku
-    └── vqc.py           M4 StaticVQC, M5 HyperVQC (hipersieć + uczony próg), BinnedVQC
-experiments/             e0 ... e6, plots.py, common.py
+    ├── baselines.py     M0 no distillation, M1 BBPSSW, M2/M3 DEJMPS, M3c DEJMPS with an age cutoff
+    └── vqc.py           M4 StaticVQC, M5 HyperVQC (hypernetwork + learned cutoff), BinnedVQC
+experiments/             e0 ... e4, summarize.py, plots.py, deck_charts.py, common.py
 tests/                   test_core.py, test_pennylane_crosscheck.py
-results/, figures/       wyniki CSV i wykresy (generowane)
+results/, figures/       CSV results and figures
 ```
 
-## Najważniejsze decyzje projektowe
+## Key design decisions
 
-- **Dokładna symulacja zamiast strzałów.** Wszystko liczymy na macierzach gęstości 16×16
-  (torch, complex128). Gradienty są dokładne, wyniki powtarzalne, a ewaluacja po rozkładzie
-  wieku to dokładna suma, nie próbkowanie.
-- **Własny symulator, sprawdzony niezależnie.** Test `test_pennylane_crosscheck.py` porównuje
-  stan przed pomiarem z PennyLane `default.mixed` (zgodność 1e-10). Testy porównują też
-  BBPSSW i DEJMPS ze wzorami analitycznymi (zgodność 1e-15).
-- **LOCC wymuszone w kodzie.** `local_cnot` odmawia bramki między węzłami.
-- **Metryka: bity tajnego klucza na wygenerowaną parę (K).** Karze zarówno niską wierność,
-  jak i rzadki sukces. Wierność liczymy do najbliższego stanu Bella, bo lokalna korekcja
-  Pauliego nic nie kosztuje.
-- **Uczciwe porównanie z decyzją o odrzuceniu.** Obwód lokalny nie potrafi „wyłączyć” CNOT,
-  więc nie umie dokładnie odrzucić starej pary. Dlatego M5 ma, tak jak ręczna polityka M3c,
-  jawną opcję odrzucenia: uczony próg wieku `sigmoid(s (x − c))`. Wcześniejsza wersja z wolnym
-  wyjściem sieci wpadała w minimum „zawsze odrzucaj”.
-- **Trening.** Koszt `−E[p · softplus_β(r) / 2]`; β rośnie od 3 do 30, bo przy ostrym β gradient
-  znika tam, gdzie klucz jest zerowy. Multistart z punktów: DEJMPS, „Z-check” (bez rotacji),
-  losowy. Najlepszy start wybierany jest na osobnej próbce wieku.
+- **Exact simulation instead of shots.** Everything is computed on 16×16 density matrices
+  (torch, complex128). Gradients are exact, results are reproducible, and evaluation over
+  the age distribution is an exact sum, not sampling.
+- **Own simulator, independently checked.** `test_pennylane_crosscheck.py` compares the
+  pre-measurement state with PennyLane `default.mixed` (agreement 1e-10). The tests also
+  compare BBPSSW and DEJMPS with their analytic formulas (agreement 1e-15).
+- **LOCC enforced in code.** `local_cnot` refuses any gate between nodes.
+- **Metric: secret-key bits per generated pair (K).** It penalises both low fidelity and
+  rare success. Fidelity is measured to the closest Bell state, since a local Pauli
+  correction costs nothing.
+- **Fair comparison with a discard decision.** A local circuit cannot "switch off" the CNOT,
+  so it cannot cleanly discard the old pair. M5 therefore has, like the hand-made M3c policy,
+  an explicit discard option: a learned age cutoff `sigmoid(s (x − c))`. An earlier version
+  with a free network output fell into an "always discard" minimum.
+- **Training.** Cost `−E[p · softplus_β(r) / 2]`; β grows from 3 to 30, because with a sharp β
+  the gradient vanishes wherever the key is zero. Multistart from DEJMPS, "Z-check"
+  (no rotations) and a random point. The best start is chosen on a separate age sample.
 
-## Eksperymenty
+## Experiments
 
-| Skrypt | Pytanie | Co robi |
+| Script | Question | What it does |
 | --- | --- | --- |
-| `e0_sanity.py` | bramka G1 | symulator vs wzory BBPSSW/DEJMPS |
-| `e1_rq1_reproduce_dejmps.py` | RQ1 | VQC z losowych kątów vs DEJMPS (Werner, wiek 0) |
-| `e2_rq2_memory_noise.py` | RQ2 | K w funkcji wieku; 4 reżimy szumu |
-| `e3_rq3_value_of_age.py` | RQ3 | E[K] w funkcji p_gen (wiek ~ Geom) |
-| `e4_rq4_regime_map.py` | RQ4 | mapa T2/τ × p_gen: kto wygrywa |
-| `e5_gate_noise.py` | odporność | szum bramek i pomiaru p_g = p_m |
-| `e6_tuna17.py` | RQ5 | obwody Qiskit; lokalnie Aer, sprzęt po podpięciu backendu |
+| `e0_sanity.py` | check | simulator vs BBPSSW/DEJMPS formulas |
+| `e1_rq1_reproduce_dejmps.py` | RQ1 | VQC from random angles vs DEJMPS (Werner, age 0) |
+| `e2_rq2_memory_noise.py` | RQ2 | K as a function of age; 4 noise regimes |
+| `e3_rq3_value_of_age.py` | RQ3 | E[K] as a function of p_gen (age ~ Geom) |
+| `e4_rq4_regime_map.py` | RQ4 | T2/τ × p_gen map: who wins |
 
-## Wyniki
+## Results
 
-Po uruchomieniu wszystkich skryptów `python summarize.py` zapisuje odpowiedzi na RQ1–RQ5 z liczbami do `results/summary.md`. W paczce są już gotowe wyniki E0, E1 i E4 (F0 = 0,85); E2, E3, E4 (F0 = 0,9), E5 i E6 trzeba przeliczyć (ok. 40 min CPU łącznie).
+Full numbers: `results/summary.md`.
 
-## Uruchomienie na Tuna-17
+- **RQ1 (E1).** A circuit trained from random angles recovers DEJMPS: across 8 points
+  F0 ∈ [0.80, 0.97] and 5 seeds the difference in fidelity, p_succ and K is < 10⁻⁶.
+- **RQ2 (E2).** Under Pauli noise (Werner, Z-biased) M5 coincides with M3c: the learned
+  circuit is DEJMPS and all of the age dependence is the discard cutoff. With memory
+  dominated by amplitude damping (T1 = 0.5 T2) the old pair is no longer Bell-diagonal and
+  M5 finds better rotations: K = 0.120 / 0.081 / 0.049 vs 0.105 / 0.064 / 0.034 for DEJMPS at
+  ages 0.05 / 0.10 / 0.15 T2 (+14% / +28% / +45%).
+- **RQ3 (E3).** Knowing the age matters when generation is rare: M5 gives +61% key over M4
+  at p_gen = 0.01, +22% at 0.02, +3% at 0.05 and 0% at 0.1; the gain comes from the discard
+  cutoff (M5 ≈ M3c). Where it helps most, not waiting at all (M0) is still better.
+  The E3 run stopped after 4 of 6 p_gen values: the numbers are in
+  `results/e3_rq3_partial_log.txt` (`deck_charts.py` plots them); a full CSV needs a rerun.
+- **RQ4 (E4).** At F0 = 0.90 no distillation (M0) wins in all 20 cells of the T2/τ × p_gen
+  grid: a fresh pair already gives 0.29 bits, and distillation divides the result by two pairs.
+  At F0 = 0.85 (a fresh pair gives only 0.06 bits) distillation wins in 14 of 20 cells,
+  with up to 2.7× more key; it loses with poor memory and rare generation.
 
-`e6_tuna17.py` buduje obwody w Qiskit (16 kombinacji błędów Pauliego × 2 bazy pomiaru)
-i domyślnie wykonuje je na lokalnym symulatorze Aer. Żeby użyć prawdziwego sprzętu, podmień
-funkcję `get_backend()` na backend Quantum Inspire (pakiet `quantuminspire`, wymaga konta
-i tokenu). Ta ścieżka nie była testowana na sprzęcie. Wejścia są przybliżone twirlingiem
-Pauliego (stany diagonalne w bazie Bella); skrypt wypisuje też wynik dokładny dla tego
-przybliżenia, więc różnica pokazuje wprost wpływ szumu sprzętu.
+## Limitations
 
-## Ograniczenia
-
-- Ansatz ma jedną warstwę CNOT i stałą regułę akceptacji (zgodne wyniki). Wyuczona akceptacja
-  z korekcją Pauliego to naturalne rozszerzenie.
-- Jedna runda 2 → 1; brak destylacji wielorundowej i harmonogramowania wielu pamięci.
-- Klucz liczony asymptotycznie (BBM92), bez efektów skończonej liczby par.
+- The ansatz has one CNOT layer and a fixed acceptance rule (matching outcomes). Quick checks
+  with a deeper ansatz and a learned acceptance rule gave no gain.
+- A single 2 → 1 round; no multi-round distillation and no scheduling of multiple memories.
+- The key is computed asymptotically (BBM92), without finite-size effects.

@@ -64,7 +64,7 @@ def memory_params(t: torch.Tensor, T1_over_T2: float) -> tuple[torch.Tensor, tor
     exp(-t/(2 T1)), resztę dokłada czysty dephasing.
     """
     if T1_over_T2 < 0.5:
-        raise ValueError("Wymagane T1/T2 >= 0.5 (fizycznie T2 <= 2 T1).")
+        raise ValueError("T1/T2 >= 0.5 is required (physically T2 <= 2 T1).")
     t = t.to(RDTYPE)
     gamma = 1 - torch.exp(-t / T1_over_T2)
     rate_phi = 1.0 - 1.0 / (2 * T1_over_T2)  # 1/T_phi w jednostkach 1/T2
@@ -109,10 +109,40 @@ _PAULI2 = [kron(a, b) for a in PAULIS for b in PAULIS]
 
 
 def depolarize2(rho: torch.Tensor, p: float, qubits: tuple[int, int], n: int) -> torch.Tensor:
-    """Dwukubitowa depolaryzacja: (1-p) rho + p * (I/4 ⊗ Tr_q rho)."""
+    """Dwukubitowa depolaryzacja: (1-p) rho + p * (I/4 ⊗ Tr_q rho).
+
+    Liczona bezpośrednio przez ślad częściowy (szybko), zamiast sumy 16 operatorów Pauliego.
+    """
     if p <= 0:
         return rho
-    twirl = apply_kraus(rho, [P / 4 for P in _PAULI2], list(qubits), n)  # = I/4 ⊗ Tr
+    import string
+
+    B = rho.shape[0]
+    a, b = qubits
+    L = string.ascii_letters
+    row, col = list(L[:n]), list(L[n : 2 * n])
+    t = rho.reshape([B] + [2] * (2 * n))
+    # ślad po kubitach a, b
+    col_tr = col.copy()
+    col_tr[a], col_tr[b] = row[a], row[b]
+    keep_r = [row[q] for q in range(n) if q not in (a, b)]
+    keep_c = [col[q] for q in range(n) if q not in (a, b)]
+    red = torch.einsum("Z" + "".join(row) + "".join(col_tr) + "->Z" + "".join(keep_r) + "".join(keep_c), t)
+    # I/4 na kubitach a, b
+    eye = torch.eye(2, dtype=rho.dtype)
+    ra, rb, ca, cb = L[2 * n], L[2 * n + 1], L[2 * n + 2], L[2 * n + 3]
+    out_r, out_c = row.copy(), col.copy()
+    out_r[a], out_r[b], out_c[a], out_c[b] = ra, rb, ca, cb
+    twirl = torch.einsum(
+        "Z" + "".join(keep_r) + "".join(keep_c) + f",{ra}{ca},{rb}{cb}->Z" + "".join(out_r) + "".join(out_c),
+        red, eye, eye,
+    ) / 4
+    return (1 - p) * rho + p * twirl.reshape(B, 2**n, 2**n)
+
+
+def depolarize2_kraus(rho: torch.Tensor, p: float, qubits: tuple[int, int], n: int) -> torch.Tensor:
+    """Wersja wzorcowa przez 16 operatorów Pauliego (wolna; używana w testach)."""
+    twirl = apply_kraus(rho, [P / 4 for P in _PAULI2], list(qubits), n)
     return (1 - p) * rho + p * twirl
 
 

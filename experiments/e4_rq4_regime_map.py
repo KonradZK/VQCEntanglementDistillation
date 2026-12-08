@@ -41,7 +41,7 @@ def main():
                 for k, v in res.items():
                     rows.append({"F0": args.F0, "T2_over_tau": mem, "p_gen": p_gen, "method": k, "K": v,
                                  "winner": best, "cutoff": cut})
-                print(f"T2/tau={mem:<5} p_gen={p_gen:<5} zwycięzca: {best:24s} "
+                print(f"T2/tau={mem:<5} p_gen={p_gen:<5} winner: {best:24s} "
                       + " ".join(f"{k.split('_')[0]}={v:.4f}" for k, v in res.items()))
     save(rows, f"e4_rq4_F0_{args.F0:.2f}")
 
